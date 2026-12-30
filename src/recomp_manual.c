@@ -6803,9 +6803,21 @@ void sub_001AF860(RECOMP_PARAMS)
 {
     int i, p, rx, ry, down, moving;
     double step;
-    sub_001AF860_gen(RECOMP_ARGS);
+        sub_001AF860_gen(RECOMP_ARGS);
+
+    /* INFINITE TIME toggle (GAMEPLAY menu) */
+    {
+        static int inf_time = -1;
+        static unsigned inf_calls;
+        if (inf_time < 0 || ++inf_calls % 60u == 0)
+            inf_time = !strcmp(settings_get("infinite_time", "off"), "on");
+        if (inf_time)
+            GUEST32(0x00306988u) = 0;
+    }
+
     if (!fc_active())
         return;
+
     fc_load();
     step = 60.0 / (double)thps_fps();
     for (i = 0; i < 4; i++) {
