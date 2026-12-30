@@ -2890,9 +2890,11 @@ enum { VAL_DISPMODE, VAL_RENDER, VAL_ASPECT, VAL_MENUS, VAL_ANISO, VAL_FRAMERATE
        VAL_AA,                                                    /* 2.0: ANTIALIASING as a value line (option-p layout) */
        VAL_TIPS, VAL_SCORE, VAL_CHAT, VAL_BLUR,
        VAL_LAYOUT, VAL_SPINTAPS, VAL_BIGDROP, VAL_WALLBAIL, VAL_CAREER, VAL_MANUALS, VAL_PHYSICS, VAL_SCORECALC,
-       VAL_SPECIALIN,                                             /* SPECIAL TRICKS INPUT (GitHub #15) */
-       VAL_REMCAM,                                                /* REMEMBER CAMERA (GitHub #8) */
-       VAL_PM_CAMERA, VAL_PM_QUIT, VAL_PM_SOUND,                  /* PAUSE MENU lines (GitHub #18) */
+           VAL_SPECIALIN,                                             /* SPECIAL TRICKS INPUT (GitHub #15) */
+    VAL_REMCAM,                                                /* REMEMBER CAMERA (GitHub #8) */
+    VAL_INFTIME,                                               /* INFINITE TIME */
+    VAL_PM_CAMERA, VAL_PM_QUIT, VAL_PM_SOUND,                  /* PAUSE MENU lines (GitHub #18) */
+
        VAL_FREECAM1, VAL_FREECAM2, VAL_FREECAM3, VAL_FREECAM4,   /* PLAYER n: FREE CAMERA, INVERT CAMERA */
        VAL_INVCAM1, VAL_INVCAM2, VAL_INVCAM3, VAL_INVCAM4,
        VAL_CAMSX1, VAL_CAMSX2, VAL_CAMSX3, VAL_CAMSX4,           /* PLAYER n: CAMERA SENSITIVITY X, Y */
