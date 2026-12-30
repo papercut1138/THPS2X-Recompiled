@@ -3791,9 +3791,10 @@ static void opt_build(int list)
     /* GAMEPLAY (maintainer, 2026-11-05): the gameplay values from GENERAL OPTIONS plus MANUALS */
     /* PHYSICS and SCORE CALCULATION at the end (maintainer, 2026-11-05) */
     /* PLAYSTYLE moved here from GENERAL OPTIONS, the first value: the controls together (maintainer, 2026-11-13) */
-    static const short gameplay[] = { OPT_E_HINT, OPT_E_BLANK, VAL_LAYOUT, VAL_SPINTAPS, VAL_BIGDROP, VAL_WALLBAIL,
+        static const short gameplay[] = { OPT_E_HINT, OPT_E_BLANK, VAL_LAYOUT, VAL_SPINTAPS, VAL_BIGDROP, VAL_WALLBAIL,
                                       VAL_MANUALS, VAL_SPECIALIN, VAL_PHYSICS, VAL_SCORECALC,
-                                      VAL_REMCAM };    /* REMEMBER CAMERA here too (maintainer, 2026-11-13) */
+                                      VAL_REMCAM, VAL_INFTIME };    /* REMEMBER CAMERA here too (maintainer, 2026-11-13) */
+
     /* PLAYER n (issue #6): BUTTON MAPPING, then that player's camera values */
     short player[6];
     const short *e = NULL;
