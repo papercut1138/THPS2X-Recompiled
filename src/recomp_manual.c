@@ -6387,7 +6387,9 @@ static uint32_t s_pq_text;                        /* guest "QUIT GAME" */
 static int s_pq_open;                             /* our question is open (state 3) */
 
 static void pause_camera_line(uint32_t menu);     /* CAMERA OPTIONS, below */
+static void pause_gaps_line(uint32_t menu);       /* GAP CHECKLIST, below */
 static void pause_drop_line(uint32_t menu, uint32_t text);
+
 
 void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c sub_000FF600 */
 {
