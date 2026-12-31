@@ -1648,9 +1648,15 @@ void sub_0015AFA0(RECOMP_PARAMS)
             return;
         }
     }
-    if (!(k > 0.0))
+        if (!(k > 0.0))
         k = 1.0;
+    if (thps_fps() >= 1000) {
+        g_eax = (uint32_t)(int64_t)((double)(uint32_t)(now - start) * k);
+        g_esp += 4;                                      /* ret */
+        return;
+    }
     /* the toolkit's [fps] / [hitch] lines: the limiter's wait is waiting, not game work */
+
     wait_t0 = xbox_ft_on() ? xbox_ft_now() : 0;
     if (xbox_GuestHz() == thps_fps() && nv2a_vk_present_fifo()) {
         /* FIFO (fallback, or RECOMP_PRESENT=fifo): the behaviour before
