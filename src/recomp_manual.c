@@ -6624,9 +6624,19 @@ int pause_camera_frame(RECOMP_PARAMS)
     return 1;
 }
 
-/* ── PAUSE MENU: RADBLAST (0x00306BCC) toggle ───────────────────────────── */
+/* ── PAUSE MENU: HIDE TIMER & RADBLAST (0x00306BCC) toggles ─────────────── */
 #define JP_CHEAT_ADDR 0x00306BCCu
-static uint32_t s_pj_label;
+static uint32_t s_pt_label, s_pj_label;
+static int s_pt_on = -1;
+
+static void pt_refresh(void)
+{
+    if (s_pt_on < 0)
+        s_pt_on = !strcmp(settings_get("hide_timer", "off"), "on");
+    if (s_pt_label)
+        snprintf((char *)(uintptr_t)g_xbox_mem_offset + s_pt_label, 24, "HIDE TIMER: %s",
+                 s_pt_on ? "ON" : "OFF");
+}
 
 static void pj_refresh(void)
 {
@@ -6635,13 +6645,10 @@ static void pj_refresh(void)
                  GUEST32(JP_CHEAT_ADDR) ? "ON" : "OFF");
 }
 
-static void pause_jetpack_line(uint32_t menu)
+static void pause_insert_after(uint32_t menu, uint32_t after, uint32_t label)
 {
-    uint32_t n = GUEST8(menu + 9), i, after = s_pt_label ? s_pt_label : GUEST32(0x00289A60u), at;
-    if (!s_pj_label && !(s_pj_label = xbox_HeapAlloc(24, 4)))
-        return;
-    pj_refresh();
-    if (n < 2 || n >= 15)
+    uint32_t n = GUEST8(menu + 9), i, at;
+    if (!label || n < 2 || n >= 15)
         return;
     for (i = 0; i < n && GUEST32(menu + 0x18u + i * 0x18u) != after; i++)
         ;
@@ -6651,11 +6658,28 @@ static void pause_jetpack_line(uint32_t menu)
     memmove((char *)(uintptr_t)g_xbox_mem_offset + at + 0x18u, (char *)(uintptr_t)g_xbox_mem_offset + at,
             (n - i - 1u) * 0x18u);
     memcpy((char *)(uintptr_t)g_xbox_mem_offset + at, (char *)(uintptr_t)g_xbox_mem_offset + at - 0x18u, 0x18);
-    GUEST32(at) = s_pj_label;
+    GUEST32(at) = label;
     GUEST8(menu + 9) = (uint8_t)(n + 1);
 }
 
+static void pause_timer_line(uint32_t menu)
+{
+    if (!s_pt_label && !(s_pt_label = xbox_HeapAlloc(24, 4)))
+        return;
+    pt_refresh();
+    pause_insert_after(menu, GUEST32(0x00289A60u), s_pt_label);
+}
+
+static void pause_jetpack_line(uint32_t menu)
+{
+    if (!s_pj_label && !(s_pj_label = xbox_HeapAlloc(24, 4)))
+        return;
+    pj_refresh();
+    pause_insert_after(menu, s_pt_label ? s_pt_label : GUEST32(0x00289A60u), s_pj_label);
+}
+
 extern void sub_000FF880_gen(RECOMP_PARAMS);
+
 void sub_000FF880(RECOMP_PARAMS)
 {
     uint32_t ret = GUEST32(g_esp), menu = g_ecx;
