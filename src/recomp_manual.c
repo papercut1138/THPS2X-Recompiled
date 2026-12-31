@@ -6637,39 +6637,56 @@ static void pc_open(RECOMP_PARAMS)                           /* our lines into t
         memcpy((char *)(uintptr_t)g_xbox_mem_offset + menu + 0x18u + i * 0x18u, s_pc_saved + (n - 1u) * 0x18u,
                0x18);
     for (i = 0; i < PC_LINES; i++)
-        GUEST32(menu + 0x18u + i * 0x18u) = s_pc_text[i];
+        GUEST32(menu + 0x18u + i * 0x18u) = s_pg_on ? s_pg_text[i] : s_pc_text[i];
     GUEST8(menu + 9) = PC_LINES + 1;
-    GUEST8(menu + 6) = 0;
-    pc_texts();
+    GUEST8(menu + 6) = s_pg_on ? PC_LINES : 0;
+    if (s_pg_on) {
+        pg_collect();
+        pg_texts();
+    } else {
+        pc_texts();
+    }
     pc_layout(RECOMP_ARGS, menu);
     s_pc_on = 1;
-    fprintf(stderr, "  pause: CAMERA OPTIONS (player %d)\n", s_pc_player + 1);
 }
 
 static void pc_close(RECOMP_PARAMS)                          /* the game's own SOUND OPTIONS lines back */
 {
     uint32_t menu = GUEST32(PC_SND_MENU);
     s_pc_on = 0;
+    s_pg_on = 0;
     if (!menu || !s_pc_saved_n)
         return;
     memcpy((char *)(uintptr_t)g_xbox_mem_offset + menu + 0x18u, s_pc_saved, s_pc_saved_n * 0x18u);
     GUEST8(menu + 9) = s_pc_saved_n;
     GUEST8(menu + 6) = s_pc_saved_sel;
     pc_layout(RECOMP_ARGS, menu);
-    fprintf(stderr, "  pause: CAMERA OPTIONS closed\n");
 }
 
-/* every frame before the pause UI (soundtracks.c sub_00104210); 1 = our lines
- * are open (the SOUND OPTIONS handling there leaves them alone) */
 int pause_camera_frame(RECOMP_PARAMS)
 {
     uint32_t menu = GUEST32(PC_SND_MENU), sel, k;
-    int dir = 0, a = 0, line;
+    int dir = 0, a = 0, up = 0, dn = 0, line;
     if (!s_pc_on)
         return 0;
     if (GUEST32(PQ_STATE) != 0x2Fu || !menu) {
         pc_close(RECOMP_ARGS);
         return 0;
+    }
+    if (s_pg_on) {
+        for (k = 0; k < 4; k++) {
+            if (GUEST8(PC_PAD_UP(k)))   { up = 1; GUEST8(PC_PAD_UP(k)) = 0; }
+            if (GUEST8(PC_PAD_DOWN(k))) { dn = 1; GUEST8(PC_PAD_DOWN(k)) = 0; }
+            if (GUEST8(PC_PAD_LEFT(k))) { up = 1; GUEST8(PC_PAD_LEFT(k)) = 0; }
+            if (GUEST8(PC_PAD_RIGHT(k))){ dn = 1; GUEST8(PC_PAD_RIGHT(k)) = 0; }
+        }
+        if (up && s_pg_scroll > 0)
+            s_pg_scroll--;
+        if (dn && s_pg_scroll + (PC_LINES - 1) < s_pg_count)
+            s_pg_scroll++;
+        GUEST8(menu + 6) = PC_LINES;               /* keep highlight on BACK so A/B exits cleanly */
+        pg_texts();
+        return 1;
     }
     sel = GUEST8(menu + 6);
     line = sel < PC_LINES ? (int)sel : -1;
@@ -6699,19 +6716,34 @@ extern void sub_000FF880_gen(RECOMP_PARAMS);
 void sub_000FF880(RECOMP_PARAMS)
 {
     uint32_t ret = GUEST32(g_esp), menu = g_ecx;
-    if (ret == 0x00104DD9u && s_pc_label && menu      /* the SOUND OPTIONS test: CAMERA OPTIONS answers it */
-        && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pc_label) {
-        uint32_t k;
-        s_pc_player = 0;
-        for (k = 0; k < 4; k++)
-            if (GUEST8(PC_PAD_A(k))) {
-                s_pc_player = (int)k;
-                break;
-            }
-        pc_open(RECOMP_ARGS);
-        g_eax = 1;
-        g_esp += 4 + 4;                           /* ret 4 */
-        return;
+    if (ret == 0x00104DD9u && menu) {
+        uint32_t picked = GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u);
+        if (s_pc_label && picked == s_pc_label) {
+            uint32_t k;
+            s_pg_on = 0;
+            s_pc_player = 0;
+            for (k = 0; k < 4; k++)
+                if (GUEST8(PC_PAD_A(k))) {
+                    s_pc_player = (int)k;
+                    break;
+                }
+            pc_open(RECOMP_ARGS);
+            g_eax = 1;
+            g_esp += 4 + 4;                       /* ret 4 */
+            return;
+        }
+        if (s_pg_label && picked == s_pg_label) {
+            uint32_t i;
+            for (i = 0; i < PC_LINES; i++)
+                if (!s_pg_text[i] && !(s_pg_text[i] = xbox_HeapAlloc(32, 4)))
+                    break;
+            s_pg_on = 1;
+            s_pg_scroll = 0;
+            pc_open(RECOMP_ARGS);
+            g_eax = 1;
+            g_esp += 4 + 4;                       /* ret 4 */
+            return;
+        }
     }
     if (ret == 0x00104D8Bu && s_pq_text && menu
         && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pq_text) {
@@ -6721,6 +6753,7 @@ void sub_000FF880(RECOMP_PARAMS)
         fprintf(stderr, "  pause: QUIT GAME - question\n");
         return;
     }
+
     sub_000FF880_gen(RECOMP_ARGS);
     if (ret == 0x00105014u && s_pq_open && g_eax) {
         extern void host_quit(void);               /* platform/host.h */
