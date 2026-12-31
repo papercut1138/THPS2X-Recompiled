@@ -6938,8 +6938,16 @@ void sub_001AF860(RECOMP_PARAMS)
     if (!fc_active())
         return;
 
+        static uint64_t s_fc_last_ns;
+    static double s_fc_yaw_f[4], s_fc_pitch_f[4];
+    uint64_t now_ns = host_time_ns();
+    double dt = s_fc_last_ns ? (double)(now_ns - s_fc_last_ns) / 1e9 : (1.0 / 60.0);
+    s_fc_last_ns = now_ns;
+    if (dt <= 0.0 || dt > 0.1)
+        dt = 1.0 / 60.0;
+
     fc_load();
-    step = 60.0 / (double)thps_fps();
+    step = dt * 60.0;
     for (i = 0; i < 4; i++) {
         uint32_t sk = GUEST32(FC_SKATERS + (uint32_t)i * 4u), pad;
         if ((p = fc_port(sk)) < 0 || !s_fc_on[p])
@@ -6948,6 +6956,7 @@ void sub_001AF860(RECOMP_PARAMS)
         down = fc_reset_down(p);
         if (down && !s_fc_reset_was[p]) {             /* CAMERA RESET SPEED 10: a jump */
             if (s_fc_rs[p] == 10) {
+                s_fc_yaw_f[p] = s_fc_pitch_f[p] = 0.0;
                 s_fc_yaw[p] = s_fc_pitch[p] = 0;
                 s_fc_snap[p] = 2;
             } else {
@@ -6959,33 +6968,39 @@ void sub_001AF860(RECOMP_PARAMS)
         rx = (int8_t)GUEST8(pad + 0x16Bu);
         ry = -(int8_t)GUEST8(pad + 0x16Au);           /* up = positive */
         if (s_fc_resetting[p]) {                      /* turn back, the short way, at its speed */
-            int r = (int)((s_fc_rs[p] + 1) * FC_RESET_STEP * step);
+            double r = (s_fc_rs[p] + 1) * FC_RESET_STEP * step;
             if (rx > 20 || rx < -20 || ry > 20 || ry < -20)
                 s_fc_resetting[p] = 0;                /* the stick takes over */
             else {
-                s_fc_yaw[p] = s_fc_yaw[p] > r ? s_fc_yaw[p] - r : s_fc_yaw[p] < -r ? s_fc_yaw[p] + r : 0;
-                s_fc_pitch[p] = s_fc_pitch[p] > r / 2 ? s_fc_pitch[p] - r / 2
-                              : s_fc_pitch[p] < -r / 2 ? s_fc_pitch[p] + r / 2 : 0;
-                if (!s_fc_yaw[p] && !s_fc_pitch[p])
+                s_fc_yaw_f[p] = s_fc_yaw_f[p] > r ? s_fc_yaw_f[p] - r : s_fc_yaw_f[p] < -r ? s_fc_yaw_f[p] + r : 0.0;
+                s_fc_pitch_f[p] = s_fc_pitch_f[p] > r * 0.5 ? s_fc_pitch_f[p] - r * 0.5
+                                : s_fc_pitch_f[p] < -r * 0.5 ? s_fc_pitch_f[p] + r * 0.5 : 0.0;
+                if (s_fc_yaw_f[p] == 0.0 && s_fc_pitch_f[p] == 0.0)
                     s_fc_resetting[p] = 0;
             }
         }
         moving = 0;
         if ((rx > 20 || rx < -20) && s_fc_sx[p]) {    /* the game's own dead band */
-            s_fc_yaw[p] -= (int)((rx >> 3) * step * s_fc_sx[p]) * (s_fc_inv[p] & 1 ? -1 : 1);
+            s_fc_yaw_f[p] -= (rx >> 3) * step * s_fc_sx[p] * (s_fc_inv[p] & 1 ? -1 : 1);
             moving = 1;
         }
         if ((ry > 20 || ry < -20) && s_fc_sy[p]) {    /* up: the camera lower, looking up */
-            s_fc_pitch[p] -= (int)((ry >> 3) * step * s_fc_sy[p]) * (s_fc_inv[p] & 2 ? -1 : 1);
+            s_fc_pitch_f[p] -= (ry >> 3) * step * s_fc_sy[p] * (s_fc_inv[p] & 2 ? -1 : 1);
             moving = 1;
         }
-        s_fc_yaw[p] = ((s_fc_yaw[p] + 4096) & 0x1FFF) - 4096;   /* one turn = 8192 */
+        while (s_fc_yaw_f[p] >= 4096.0) s_fc_yaw_f[p] -= 8192.0;
+        while (s_fc_yaw_f[p] < -4096.0) s_fc_yaw_f[p] += 8192.0;
+        if (s_fc_pitch_f[p] < FC_PITCH_MIN) s_fc_pitch_f[p] = FC_PITCH_MIN;
+        if (s_fc_pitch_f[p] > FC_PITCH_MAX) s_fc_pitch_f[p] = FC_PITCH_MAX;
+        s_fc_yaw[p] = (int)s_fc_yaw_f[p];
+        s_fc_pitch[p] = (int)s_fc_pitch_f[p];
         if (!moving && s_fc_moving[p])                /* the stick let go: where it stays */
             fprintf(stderr, "[FREECAM] player %d: yaw %d (8192 = 360 degrees) pitch %d\n", p + 1,
                     s_fc_yaw[p], s_fc_pitch[p]);
         s_fc_moving[p] = moving;
     }
 }
+
 
 extern void sub_0006F0D0_gen(RECOMP_PARAMS);
 void sub_0006F0D0(RECOMP_PARAMS)
