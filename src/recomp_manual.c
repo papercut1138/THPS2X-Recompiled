@@ -6669,10 +6669,79 @@ void sub_000A1060(RECOMP_PARAMS)
     sub_000A1060_gen(RECOMP_ARGS);
 }
 
+/* ── PAUSE MENU: JETPACK & INFINITE TIME toggles ────────────────────────── */
+#define JP_CHEAT_ADDR 0x00275CE4u
+#define IT_CHEAT_ADDR 0x00275C94u
+static uint32_t s_pj_label, s_pi_label;
+
+static void pj_refresh(void)
+{
+    if (s_pj_label)
+        snprintf((char *)(uintptr_t)g_xbox_mem_offset + s_pj_label, 24, "JETPACK: %s",
+                 GUEST32(JP_CHEAT_ADDR) ? "ON" : "OFF");
+    if (s_pi_label)
+        snprintf((char *)(uintptr_t)g_xbox_mem_offset + s_pi_label, 24, "INF TIME: %s",
+                 GUEST32(IT_CHEAT_ADDR) ? "ON" : "OFF");
+}
+
+static void pause_insert_after(uint32_t menu, uint32_t after, uint32_t label)
+{
+    uint32_t n = GUEST8(menu + 9), i, at;
+    if (!label || n < 2 || n >= 15)
+        return;
+    for (i = 0; i < n && GUEST32(menu + 0x18u + i * 0x18u) != after; i++)
+        ;
+    if (i >= n - 1)
+        return;
+    at = menu + 0x18u + (i + 1u) * 0x18u;
+    memmove((char *)(uintptr_t)g_xbox_mem_offset + at + 0x18u, (char *)(uintptr_t)g_xbox_mem_offset + at,
+            (n - i - 1u) * 0x18u);
+    memcpy((char *)(uintptr_t)g_xbox_mem_offset + at, (char *)(uintptr_t)g_xbox_mem_offset + at - 0x18u, 0x18);
+    GUEST32(at) = label;
+    GUEST8(menu + 9) = (uint8_t)(n + 1);
+}
+
+static void pause_jetpack_line(uint32_t menu)
+{
+    if (!s_pj_label && !(s_pj_label = xbox_HeapAlloc(24, 4)))
+        return;
+    pj_refresh();
+    pause_insert_after(menu, s_pt_label ? s_pt_label : GUEST32(0x00289A60u), s_pj_label);
+}
+
+static void pause_inftime_line(uint32_t menu)
+{
+    if (!s_pi_label && !(s_pi_label = xbox_HeapAlloc(24, 4)))
+        return;
+    pj_refresh();
+    pause_insert_after(menu, s_pj_label ? s_pj_label : GUEST32(0x00289A60u), s_pi_label);
+}
+
 extern void sub_000FF880_gen(RECOMP_PARAMS);
 void sub_000FF880(RECOMP_PARAMS)
 {
     uint32_t ret = GUEST32(g_esp), menu = g_ecx;
+    if (ret == 0x00104DD9u && menu) {
+        uint32_t picked = GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u);
+        if ((s_pj_label && picked == s_pj_label) || (s_pi_label && picked == s_pi_label)) {
+            extern void sub_001B3210(RECOMP_PARAMS);
+            uint32_t esp = g_esp, eax = g_eax, ecx = g_ecx, edx = g_edx;
+            uint32_t addr = (picked == s_pj_label) ? JP_CHEAT_ADDR : IT_CHEAT_ADDR;
+            GUEST32(addr) = GUEST32(addr) ? 0u : 1u;
+            pj_refresh();
+            g_esp -= 16;
+            GUEST32(g_esp) = 0;
+            GUEST32(g_esp + 4) = 0x91u;
+            GUEST32(g_esp + 8) = 0x2000u;
+            GUEST32(g_esp + 12) = 0;
+            sub_001B3210(RECOMP_ARGS);
+            g_esp = esp; g_eax = eax; g_ecx = ecx; g_edx = edx;
+            g_eax = 0;                             /* stay on the pause menu */
+            g_esp += 4 + 4;                        /* ret 4 */
+            return;
+        }
+    }
+
     if (ret == 0x00104DD9u && s_pt_label && menu
         && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pt_label) {
         extern void sub_001B3210(RECOMP_PARAMS);
