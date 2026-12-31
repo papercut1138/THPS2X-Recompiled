@@ -6661,7 +6661,7 @@ void sub_000FF880(RECOMP_PARAMS)
         uint32_t esp = g_esp, eax = g_eax, ecx = g_ecx, edx = g_edx;
         s_pt_on = !s_pt_on;
         settings_set("hide_timer", s_pt_on ? "on" : "off");
-        settings_save();
+        
         pt_refresh();
         g_esp -= 16;
         GUEST32(g_esp) = 0;
