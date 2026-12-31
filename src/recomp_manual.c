@@ -1376,8 +1376,10 @@ static int thps_fps_setting(void)
     float hz = nv2a_vk_display_hz();
     int fps = 60, mult = (int)(hz / 120.0f + 0.5f);
     int even = mult >= 1 && fabsf(hz - 120.0f * (float)mult) <= 0.01f * 120.0f * (float)mult;
-    const char *why;
-    if (strcmp(settings_get("frame_rate", "original"), "120"))
+        const char *why, *mode = settings_get("frame_rate", "original");
+    if (!strcmp(mode, "uncapped"))
+        fps = 1000, why = "uncapped";
+    else if (strcmp(mode, "120"))
         why = "original (60)";
     else if (thps_vsync_off())
         fps = 120, why = "120 (VSYNC OFF: on any display)";
@@ -1387,6 +1389,7 @@ static int thps_fps_setting(void)
         why = "120 asked, the display is below 120 Hz -> 60";
     else
         fps = 120, why = "120";
+
     /* the display's rate only once it is known (v0.9.2: "display 0.00 Hz"
      * at the start confused a tester); again when it becomes known */
     {
