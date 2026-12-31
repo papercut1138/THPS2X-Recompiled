@@ -3246,6 +3246,7 @@ static const OptVal s_val[VAL_COUNT] = {
      * reset at every level start); see "REMEMBER CAMERA" below */
     [VAL_REMCAM]    = { "REMEMBER CAMERA", "remember_camera", "off", { "off", "on" }, { "OFF", "ON" }, 2 },
     [VAL_INFTIME]   = { "INFINITE TIME", "infinite_time", "off", { "off", "on" }, { "OFF", "ON" }, 2 },
+    [VAL_HIDETIMER] = { "HIDE TIMER", "hide_timer", "off", { "off", "on" }, { "OFF", "ON" }, 2 },
     /* PAUSE MENU (GitHub #18): which of these lines the pause list shows */
 
     [VAL_PM_CAMERA] = { "CAMERA OPTIONS", "pause_camera_options", "on", { "on", "off" }, { "ON", "OFF" }, 2 },
