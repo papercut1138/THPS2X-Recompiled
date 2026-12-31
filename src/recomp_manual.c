@@ -6384,6 +6384,7 @@ static uint32_t s_pq_text;                        /* guest "QUIT GAME" */
 static int s_pq_open;                             /* our question is open (state 3) */
 
 static void pause_camera_line(uint32_t menu);     /* CAMERA OPTIONS, below */
+static void pause_timer_line(uint32_t menu);      /* HIDE TIMER toggle, below */
 static void pause_drop_line(uint32_t menu, uint32_t text);
 
 void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c sub_000FF600 */
@@ -6397,6 +6398,8 @@ void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c
      * OPTIONS leaves only after it (CAMERA OPTIONS then takes its place). */
     if (opt_val_index(VAL_PM_CAMERA) == 0)
         pause_camera_line(menu);
+    pause_timer_line(menu);
+
     if (opt_val_index(VAL_PM_SOUND) != 0)
         pause_drop_line(menu, GUEST32(0x00289A60u));
     s_pq_open = 0;
