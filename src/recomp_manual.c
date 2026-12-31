@@ -6606,10 +6606,75 @@ int pause_camera_frame(RECOMP_PARAMS)
     return 1;
 }
 
+/* ── HIDE TIMER (top-center 2:00 oval + dots) + Pause Menu toggle ───────── */
+static uint32_t s_pt_label;
+static int s_pt_on = -1;
+
+static void pt_refresh(void)
+{
+    if (s_pt_on < 0)
+        s_pt_on = !strcmp(settings_get("hide_timer", "off"), "on");
+    if (s_pt_label)
+        snprintf((char *)(uintptr_t)g_xbox_mem_offset + s_pt_label, 24, "HIDE TIMER: %s",
+                 s_pt_on ? "ON" : "OFF");
+}
+
+static void pause_timer_line(uint32_t menu)
+{
+    uint32_t n = GUEST8(menu + 9), i, after = s_pc_label ? s_pc_label : GUEST32(0x00289A60u), at;
+    if (!s_pt_label && !(s_pt_label = xbox_HeapAlloc(24, 4)))
+        return;
+    pt_refresh();
+    if (n < 2 || n >= 14)
+        return;
+    for (i = 0; i < n && GUEST32(menu + 0x18u + i * 0x18u) != after; i++)
+        ;
+    if (i >= n - 1)
+        return;
+    at = menu + 0x18u + (i + 1u) * 0x18u;
+    memmove((char *)(uintptr_t)g_xbox_mem_offset + at + 0x18u, (char *)(uintptr_t)g_xbox_mem_offset + at,
+            (n - i - 1u) * 0x18u);
+    memcpy((char *)(uintptr_t)g_xbox_mem_offset + at, (char *)(uintptr_t)g_xbox_mem_offset + at - 0x18u, 0x18);
+    GUEST32(at) = s_pt_label;
+    GUEST8(menu + 9) = (uint8_t)(n + 1);
+}
+
+extern void sub_000A1060_gen(RECOMP_PARAMS);
+void sub_000A1060(RECOMP_PARAMS)
+{
+    if (s_pt_on < 0)
+        s_pt_on = !strcmp(settings_get("hide_timer", "off"), "on");
+    if (s_pt_on) {
+        g_esp += 16;                               /* stdcall ret 12 */
+        return;
+    }
+    sub_000A1060_gen(RECOMP_ARGS);
+}
+
 extern void sub_000FF880_gen(RECOMP_PARAMS);
 void sub_000FF880(RECOMP_PARAMS)
 {
     uint32_t ret = GUEST32(g_esp), menu = g_ecx;
+    if (ret == 0x00104DD9u && s_pt_label && menu
+        && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pt_label) {
+        extern void sub_001B3210(RECOMP_PARAMS);
+        uint32_t esp = g_esp, eax = g_eax, ecx = g_ecx, edx = g_edx;
+        s_pt_on = !s_pt_on;
+        settings_set("hide_timer", s_pt_on ? "on" : "off");
+        settings_save();
+        pt_refresh();
+        g_esp -= 16;
+        GUEST32(g_esp) = 0;
+        GUEST32(g_esp + 4) = 0x91u;
+        GUEST32(g_esp + 8) = 0x2000u;
+        GUEST32(g_esp + 12) = 0;
+        sub_001B3210(RECOMP_ARGS);
+        g_esp = esp; g_eax = eax; g_ecx = ecx; g_edx = edx;
+        g_eax = 0;                                 /* stay on the pause menu */
+        g_esp += 4 + 4;                            /* ret 4 */
+        return;
+    }
+
     if (ret == 0x00104DD9u && s_pc_label && menu      /* the SOUND OPTIONS test: CAMERA OPTIONS answers it */
         && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pc_label) {
         uint32_t k;
