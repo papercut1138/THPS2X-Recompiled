@@ -6397,7 +6397,10 @@ static int s_pq_open;                             /* our question is open (state
 
 static void pause_camera_line(uint32_t menu);     /* CAMERA OPTIONS, below */
 static void pause_timer_line(uint32_t menu);      /* HIDE TIMER toggle, below */
+static void pause_jetpack_line(uint32_t menu);    /* JETPACK toggle, below */
+static void pause_inftime_line(uint32_t menu);    /* INFINITE TIME toggle, below */
 static void pause_drop_line(uint32_t menu, uint32_t text);
+
 
 void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c sub_000FF600 */
 {
