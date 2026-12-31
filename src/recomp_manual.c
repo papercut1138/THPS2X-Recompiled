@@ -3171,7 +3171,9 @@ static const OptVal s_val[VAL_COUNT] = {
                         { "-3", "-2", "-1", "ORIGINAL", "+1", "+2", "+3", "+4", "+5" }, 9 },
     [VAL_ANISO]     = { "ANISOTROPIC FILTER", "anisotropic_filter", "16", { "off", "2", "4", "8", "16" },
                         { "OFF", "2X", "4X", "8X", "16X" }, 5 },
-    [VAL_FRAMERATE] = { "FRAME RATE", "frame_rate", "original", { "original", "120" }, { "ORIGINAL 60", "120" }, 2 },
+        [VAL_FRAMERATE] = { "FRAME RATE", "frame_rate", "original", { "original", "120", "uncapped" },
+                        { "ORIGINAL 60", "120", "UNCAPPED" }, 3 },
+
     /* (FRAME PACING stood here until v1.2.8: out of the menu since 2.0, the
      * settings file's frame_pacing only - main.c) */
     /* VSYNC: the option-c layout writes V-SYNC, but THPS's menu font has no
