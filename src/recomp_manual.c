@@ -605,8 +605,9 @@ void sub_00018F90(RECOMP_PARAMS)
             menu_hz = xbox_GuestHz();
         /* Also when fps is 60: the 120 setting falls back to 60 when the window
          * leaves a 120 Hz display, mid-level. Same rate = no-op. */
-        if (menu_hz > 0)
-            xbox_GuestSetHz(s_limiter_calls ? fps : menu_hz);
+                if (menu_hz > 0)
+            xbox_GuestSetHz(s_limiter_calls ? (fps > 240 ? 240 : fps) : menu_hz);
+
         if (s_limiter_calls)
             thps_clock_tick();
         s_limiter_calls = 0;
