@@ -6411,9 +6411,12 @@ void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c
      * of CAMERA OPTIONS, QUIT GAME and the game's SOUND OPTIONS the list shows
      * (default all ON). CAMERA OPTIONS goes in after SOUND OPTIONS, so SOUND
      * OPTIONS leaves only after it (CAMERA OPTIONS then takes its place). */
-    if (opt_val_index(VAL_PM_CAMERA) == 0)
+        if (opt_val_index(VAL_PM_CAMERA) == 0)
         pause_camera_line(menu);
     pause_timer_line(menu);
+    pause_jetpack_line(menu);
+    pause_inftime_line(menu);
+
 
     if (opt_val_index(VAL_PM_SOUND) != 0)
         pause_drop_line(menu, GUEST32(0x00289A60u));
