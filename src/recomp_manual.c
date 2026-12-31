@@ -6532,6 +6532,93 @@ static void pc_layout(RECOMP_PARAMS, uint32_t menu)               /* sub_000FF60
     sub_000FF600_gen(RECOMP_ARGS);
     g_esp = esp; g_eax = eax; g_ecx = ecx; g_edx = edx;
 }
+/* ── HIDE TIMER (top-center 2:00 oval + dots) ───────────────────────────── */
+extern void sub_000A1060_gen(RECOMP_PARAMS);
+void sub_000A1060(RECOMP_PARAMS)
+{
+    static int hide_tmr = -1;
+    static unsigned htmr_calls;
+    if (hide_tmr < 0 || ++htmr_calls % 60u == 0)
+        hide_tmr = !strcmp(settings_get("hide_timer", "off"), "on");
+    if (hide_tmr) {
+        g_esp += 16;                               /* stdcall ret 12 */
+        return;
+    }
+    sub_000A1060_gen(RECOMP_ARGS);
+}
+
+/* ── PAUSE MENU: GAP CHECKLIST overlay ──────────────────────────────────── */
+#define PC_PAD_UP(k)    (0x00305399u + (uint32_t)(k) * 0x18Cu)
+#define PC_PAD_DOWN(k)  (0x003053A9u + (uint32_t)(k) * 0x18Cu)
+static uint32_t s_pg_label, s_pg_text[PC_LINES];
+static int s_pg_on, s_pg_scroll, s_pg_count, s_pg_found;
+static char s_pg_items[128][40];
+
+static void pause_gaps_line(uint32_t menu)
+{
+    uint32_t n = GUEST8(menu + 9), i, after = s_pc_label ? s_pc_label : GUEST32(0x00289A60u), at;
+    if (!s_pg_label) {
+        if (!(s_pg_label = xbox_HeapAlloc(16, 4)))
+            return;
+        memcpy((char *)(uintptr_t)g_xbox_mem_offset + s_pg_label, "GAP CHECKLIST", 14);
+    }
+    if (n < 2 || n >= 14)
+        return;
+    for (i = 0; i < n && GUEST32(menu + 0x18u + i * 0x18u) != after; i++)
+        ;
+    if (i >= n - 1)
+        return;
+    at = menu + 0x18u + (i + 1u) * 0x18u;
+    memmove((char *)(uintptr_t)g_xbox_mem_offset + at + 0x18u, (char *)(uintptr_t)g_xbox_mem_offset + at,
+            (n - i - 1u) * 0x18u);
+    memcpy((char *)(uintptr_t)g_xbox_mem_offset + at, (char *)(uintptr_t)g_xbox_mem_offset + at - 0x18u, 0x18);
+    GUEST32(at) = s_pg_label;
+    GUEST8(menu + 9) = (uint8_t)(n + 1);
+}
+
+static void pg_collect(void)
+{
+    uint32_t lvl = GUEST32(0x00276198u), p = 0x00278488u;
+    int min_id = (int)GUEST32(lvl * 0x1A8u + 0x0031265Cu);
+    int max_id = (int)GUEST32(lvl * 0x1A8u + 0x00312660u);
+    s_pg_count = 0;
+    s_pg_found = 0;
+    while (p < 0x00288000u && *(volatile uint16_t *)((uintptr_t)g_xbox_mem_offset + p - 8u) != 0) {
+        int16_t raw = *(volatile int16_t *)((uintptr_t)g_xbox_mem_offset + p + 0x2Eu);
+        int gid = (int)(raw % 10000);
+        if (gid >= min_id && gid <= max_id && s_pg_count < 128) {
+            uint32_t bit_idx = (uint32_t)gid;
+            uint32_t word = GUEST32(0x002FFBD8u + (lvl * 3u + (bit_idx >> 5)) * 4u);
+            int found = (int)((word >> (bit_idx & 31u)) & 1u);
+            const char *name = (const char *)((uintptr_t)g_xbox_mem_offset + p);
+            if (found)
+                s_pg_found++;
+            snprintf(s_pg_items[s_pg_count], sizeof(s_pg_items[0]), "%s %.32s",
+                     found ? "[X]" : "   ", found ? name : "???");
+            s_pg_count++;
+        }
+        p += 0x32u;
+    }
+}
+
+static void pg_texts(void)
+{
+    int i;
+    for (i = 0; i < PC_LINES; i++) {
+        if (!s_pg_text[i])
+            continue;
+        char *dst = (char *)(uintptr_t)g_xbox_mem_offset + s_pg_text[i];
+        if (i == 0) {
+            snprintf(dst, 32, "GAPS FOUND: %d / %d", s_pg_found, s_pg_count);
+        } else {
+            int idx = s_pg_scroll + (i - 1);
+            if (idx >= 0 && idx < s_pg_count)
+                snprintf(dst, 32, "%s", s_pg_items[idx]);
+            else
+                dst[0] = '\0';
+        }
+    }
+}
 
 static void pc_open(RECOMP_PARAMS)                           /* our lines into the SOUND OPTIONS menu */
 {
