@@ -2893,6 +2893,7 @@ enum { VAL_DISPMODE, VAL_RENDER, VAL_ASPECT, VAL_MENUS, VAL_ANISO, VAL_FRAMERATE
            VAL_SPECIALIN,                                             /* SPECIAL TRICKS INPUT (GitHub #15) */
     VAL_REMCAM,                                                /* REMEMBER CAMERA (GitHub #8) */
     VAL_INFTIME,                                               /* INFINITE TIME */
+    VAL_HIDETIMER,                                             /* HIDE TIMER */
     VAL_PM_CAMERA, VAL_PM_QUIT, VAL_PM_SOUND,                  /* PAUSE MENU lines (GitHub #18) */
 
        VAL_FREECAM1, VAL_FREECAM2, VAL_FREECAM3, VAL_FREECAM4,   /* PLAYER n: FREE CAMERA, INVERT CAMERA */
