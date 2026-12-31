@@ -2893,7 +2893,6 @@ enum { VAL_DISPMODE, VAL_RENDER, VAL_ASPECT, VAL_MENUS, VAL_ANISO, VAL_FRAMERATE
            VAL_SPECIALIN,                                             /* SPECIAL TRICKS INPUT (GitHub #15) */
     VAL_REMCAM,                                                /* REMEMBER CAMERA (GitHub #8) */
     VAL_INFTIME,                                               /* INFINITE TIME */
-    VAL_HIDETIMER,                                             /* HIDE TIMER */
     VAL_PM_CAMERA, VAL_PM_QUIT, VAL_PM_SOUND,                  /* PAUSE MENU lines (GitHub #18) */
 
        VAL_FREECAM1, VAL_FREECAM2, VAL_FREECAM3, VAL_FREECAM4,   /* PLAYER n: FREE CAMERA, INVERT CAMERA */
@@ -3246,7 +3245,6 @@ static const OptVal s_val[VAL_COUNT] = {
      * reset at every level start); see "REMEMBER CAMERA" below */
     [VAL_REMCAM]    = { "REMEMBER CAMERA", "remember_camera", "off", { "off", "on" }, { "OFF", "ON" }, 2 },
     [VAL_INFTIME]   = { "INFINITE TIME", "infinite_time", "off", { "off", "on" }, { "OFF", "ON" }, 2 },
-    [VAL_HIDETIMER] = { "HIDE TIMER", "hide_timer", "off", { "off", "on" }, { "OFF", "ON" }, 2 },
     /* PAUSE MENU (GitHub #18): which of these lines the pause list shows */
 
     [VAL_PM_CAMERA] = { "CAMERA OPTIONS", "pause_camera_options", "on", { "on", "off" }, { "ON", "OFF" }, 2 },
@@ -3793,10 +3791,9 @@ static void opt_build(int list)
     /* GAMEPLAY (maintainer, 2026-11-05): the gameplay values from GENERAL OPTIONS plus MANUALS */
     /* PHYSICS and SCORE CALCULATION at the end (maintainer, 2026-11-05) */
     /* PLAYSTYLE moved here from GENERAL OPTIONS, the first value: the controls together (maintainer, 2026-11-13) */
-                static const short gameplay[] = { OPT_E_HINT, OPT_E_BLANK, VAL_LAYOUT, VAL_SPINTAPS, VAL_BIGDROP, VAL_WALLBAIL,
+        static const short gameplay[] = { OPT_E_HINT, OPT_E_BLANK, VAL_LAYOUT, VAL_SPINTAPS, VAL_BIGDROP, VAL_WALLBAIL,
                                       VAL_MANUALS, VAL_SPECIALIN, VAL_PHYSICS, VAL_SCORECALC,
-                                      VAL_REMCAM, VAL_INFTIME, VAL_HIDETIMER };
-
+                                      VAL_REMCAM, VAL_INFTIME };    /* REMEMBER CAMERA here too (maintainer, 2026-11-13) */
 
     /* PLAYER n (issue #6): BUTTON MAPPING, then that player's camera values */
     short player[6];
@@ -6387,9 +6384,7 @@ static uint32_t s_pq_text;                        /* guest "QUIT GAME" */
 static int s_pq_open;                             /* our question is open (state 3) */
 
 static void pause_camera_line(uint32_t menu);     /* CAMERA OPTIONS, below */
-static void pause_gaps_line(uint32_t menu);       /* GAP CHECKLIST, below */
 static void pause_drop_line(uint32_t menu, uint32_t text);
-
 
 void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c sub_000FF600 */
 {
@@ -6400,10 +6395,8 @@ void pause_quit_line(RECOMP_PARAMS, uint32_t menu)              /* soundtracks.c
      * of CAMERA OPTIONS, QUIT GAME and the game's SOUND OPTIONS the list shows
      * (default all ON). CAMERA OPTIONS goes in after SOUND OPTIONS, so SOUND
      * OPTIONS leaves only after it (CAMERA OPTIONS then takes its place). */
-        if (opt_val_index(VAL_PM_CAMERA) == 0)
+    if (opt_val_index(VAL_PM_CAMERA) == 0)
         pause_camera_line(menu);
-    pause_gaps_line(menu);
-
     if (opt_val_index(VAL_PM_SOUND) != 0)
         pause_drop_line(menu, GUEST32(0x00289A60u));
     s_pq_open = 0;
@@ -6536,93 +6529,6 @@ static void pc_layout(RECOMP_PARAMS, uint32_t menu)               /* sub_000FF60
     sub_000FF600_gen(RECOMP_ARGS);
     g_esp = esp; g_eax = eax; g_ecx = ecx; g_edx = edx;
 }
-/* ── HIDE TIMER (top-center 2:00 oval + dots) ───────────────────────────── */
-extern void sub_000A1060_gen(RECOMP_PARAMS);
-void sub_000A1060(RECOMP_PARAMS)
-{
-    static int hide_tmr = -1;
-    static unsigned htmr_calls;
-    if (hide_tmr < 0 || ++htmr_calls % 60u == 0)
-        hide_tmr = !strcmp(settings_get("hide_timer", "off"), "on");
-    if (hide_tmr) {
-        g_esp += 16;                               /* stdcall ret 12 */
-        return;
-    }
-    sub_000A1060_gen(RECOMP_ARGS);
-}
-
-/* ── PAUSE MENU: GAP CHECKLIST overlay ──────────────────────────────────── */
-#define PC_PAD_UP(k)    (0x00305399u + (uint32_t)(k) * 0x18Cu)
-#define PC_PAD_DOWN(k)  (0x003053A9u + (uint32_t)(k) * 0x18Cu)
-static uint32_t s_pg_label, s_pg_text[PC_LINES];
-static int s_pg_on, s_pg_scroll, s_pg_count, s_pg_found;
-static char s_pg_items[128][40];
-
-static void pause_gaps_line(uint32_t menu)
-{
-    uint32_t n = GUEST8(menu + 9), i, after = s_pc_label ? s_pc_label : GUEST32(0x00289A60u), at;
-    if (!s_pg_label) {
-        if (!(s_pg_label = xbox_HeapAlloc(16, 4)))
-            return;
-        memcpy((char *)(uintptr_t)g_xbox_mem_offset + s_pg_label, "GAP CHECKLIST", 14);
-    }
-    if (n < 2 || n >= 14)
-        return;
-    for (i = 0; i < n && GUEST32(menu + 0x18u + i * 0x18u) != after; i++)
-        ;
-    if (i >= n - 1)
-        return;
-    at = menu + 0x18u + (i + 1u) * 0x18u;
-    memmove((char *)(uintptr_t)g_xbox_mem_offset + at + 0x18u, (char *)(uintptr_t)g_xbox_mem_offset + at,
-            (n - i - 1u) * 0x18u);
-    memcpy((char *)(uintptr_t)g_xbox_mem_offset + at, (char *)(uintptr_t)g_xbox_mem_offset + at - 0x18u, 0x18);
-    GUEST32(at) = s_pg_label;
-    GUEST8(menu + 9) = (uint8_t)(n + 1);
-}
-
-static void pg_collect(void)
-{
-    uint32_t lvl = GUEST32(0x00276198u), p = 0x00278488u;
-    int min_id = (int)GUEST32(lvl * 0x1A8u + 0x0031265Cu);
-    int max_id = (int)GUEST32(lvl * 0x1A8u + 0x00312660u);
-    s_pg_count = 0;
-    s_pg_found = 0;
-    while (p < 0x00288000u && *(volatile uint16_t *)((uintptr_t)g_xbox_mem_offset + p - 8u) != 0) {
-        int16_t raw = *(volatile int16_t *)((uintptr_t)g_xbox_mem_offset + p + 0x2Eu);
-        int gid = (int)(raw % 10000);
-        if (gid >= min_id && gid <= max_id && s_pg_count < 128) {
-            uint32_t bit_idx = (uint32_t)gid;
-            uint32_t word = GUEST32(0x002FFBD8u + (lvl * 3u + (bit_idx >> 5)) * 4u);
-            int found = (int)((word >> (bit_idx & 31u)) & 1u);
-            const char *name = (const char *)((uintptr_t)g_xbox_mem_offset + p);
-            if (found)
-                s_pg_found++;
-            snprintf(s_pg_items[s_pg_count], sizeof(s_pg_items[0]), "%s %.32s",
-                     found ? "[X]" : "   ", found ? name : "???");
-            s_pg_count++;
-        }
-        p += 0x32u;
-    }
-}
-
-static void pg_texts(void)
-{
-    int i;
-    for (i = 0; i < PC_LINES; i++) {
-        if (!s_pg_text[i])
-            continue;
-        char *dst = (char *)(uintptr_t)g_xbox_mem_offset + s_pg_text[i];
-        if (i == 0) {
-            snprintf(dst, 32, "GAPS FOUND: %d / %d", s_pg_found, s_pg_count);
-        } else {
-            int idx = s_pg_scroll + (i - 1);
-            if (idx >= 0 && idx < s_pg_count)
-                snprintf(dst, 32, "%s", s_pg_items[idx]);
-            else
-                dst[0] = '\0';
-        }
-    }
-}
 
 static void pc_open(RECOMP_PARAMS)                           /* our lines into the SOUND OPTIONS menu */
 {
@@ -6639,56 +6545,39 @@ static void pc_open(RECOMP_PARAMS)                           /* our lines into t
         memcpy((char *)(uintptr_t)g_xbox_mem_offset + menu + 0x18u + i * 0x18u, s_pc_saved + (n - 1u) * 0x18u,
                0x18);
     for (i = 0; i < PC_LINES; i++)
-        GUEST32(menu + 0x18u + i * 0x18u) = s_pg_on ? s_pg_text[i] : s_pc_text[i];
+        GUEST32(menu + 0x18u + i * 0x18u) = s_pc_text[i];
     GUEST8(menu + 9) = PC_LINES + 1;
-    GUEST8(menu + 6) = s_pg_on ? PC_LINES : 0;
-    if (s_pg_on) {
-        pg_collect();
-        pg_texts();
-    } else {
-        pc_texts();
-    }
+    GUEST8(menu + 6) = 0;
+    pc_texts();
     pc_layout(RECOMP_ARGS, menu);
     s_pc_on = 1;
+    fprintf(stderr, "  pause: CAMERA OPTIONS (player %d)\n", s_pc_player + 1);
 }
 
 static void pc_close(RECOMP_PARAMS)                          /* the game's own SOUND OPTIONS lines back */
 {
     uint32_t menu = GUEST32(PC_SND_MENU);
     s_pc_on = 0;
-    s_pg_on = 0;
     if (!menu || !s_pc_saved_n)
         return;
     memcpy((char *)(uintptr_t)g_xbox_mem_offset + menu + 0x18u, s_pc_saved, s_pc_saved_n * 0x18u);
     GUEST8(menu + 9) = s_pc_saved_n;
     GUEST8(menu + 6) = s_pc_saved_sel;
     pc_layout(RECOMP_ARGS, menu);
+    fprintf(stderr, "  pause: CAMERA OPTIONS closed\n");
 }
 
+/* every frame before the pause UI (soundtracks.c sub_00104210); 1 = our lines
+ * are open (the SOUND OPTIONS handling there leaves them alone) */
 int pause_camera_frame(RECOMP_PARAMS)
 {
     uint32_t menu = GUEST32(PC_SND_MENU), sel, k;
-    int dir = 0, a = 0, up = 0, dn = 0, line;
+    int dir = 0, a = 0, line;
     if (!s_pc_on)
         return 0;
     if (GUEST32(PQ_STATE) != 0x2Fu || !menu) {
         pc_close(RECOMP_ARGS);
         return 0;
-    }
-    if (s_pg_on) {
-        for (k = 0; k < 4; k++) {
-            if (GUEST8(PC_PAD_UP(k)))   { up = 1; GUEST8(PC_PAD_UP(k)) = 0; }
-            if (GUEST8(PC_PAD_DOWN(k))) { dn = 1; GUEST8(PC_PAD_DOWN(k)) = 0; }
-            if (GUEST8(PC_PAD_LEFT(k))) { up = 1; GUEST8(PC_PAD_LEFT(k)) = 0; }
-            if (GUEST8(PC_PAD_RIGHT(k))){ dn = 1; GUEST8(PC_PAD_RIGHT(k)) = 0; }
-        }
-        if (up && s_pg_scroll > 0)
-            s_pg_scroll--;
-        if (dn && s_pg_scroll + (PC_LINES - 1) < s_pg_count)
-            s_pg_scroll++;
-        GUEST8(menu + 6) = PC_LINES;               /* keep highlight on BACK so A/B exits cleanly */
-        pg_texts();
-        return 1;
     }
     sel = GUEST8(menu + 6);
     line = sel < PC_LINES ? (int)sel : -1;
@@ -6718,34 +6607,19 @@ extern void sub_000FF880_gen(RECOMP_PARAMS);
 void sub_000FF880(RECOMP_PARAMS)
 {
     uint32_t ret = GUEST32(g_esp), menu = g_ecx;
-    if (ret == 0x00104DD9u && menu) {
-        uint32_t picked = GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u);
-        if (s_pc_label && picked == s_pc_label) {
-            uint32_t k;
-            s_pg_on = 0;
-            s_pc_player = 0;
-            for (k = 0; k < 4; k++)
-                if (GUEST8(PC_PAD_A(k))) {
-                    s_pc_player = (int)k;
-                    break;
-                }
-            pc_open(RECOMP_ARGS);
-            g_eax = 1;
-            g_esp += 4 + 4;                       /* ret 4 */
-            return;
-        }
-        if (s_pg_label && picked == s_pg_label) {
-            uint32_t i;
-            for (i = 0; i < PC_LINES; i++)
-                if (!s_pg_text[i] && !(s_pg_text[i] = xbox_HeapAlloc(32, 4)))
-                    break;
-            s_pg_on = 1;
-            s_pg_scroll = 0;
-            pc_open(RECOMP_ARGS);
-            g_eax = 1;
-            g_esp += 4 + 4;                       /* ret 4 */
-            return;
-        }
+    if (ret == 0x00104DD9u && s_pc_label && menu      /* the SOUND OPTIONS test: CAMERA OPTIONS answers it */
+        && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pc_label) {
+        uint32_t k;
+        s_pc_player = 0;
+        for (k = 0; k < 4; k++)
+            if (GUEST8(PC_PAD_A(k))) {
+                s_pc_player = (int)k;
+                break;
+            }
+        pc_open(RECOMP_ARGS);
+        g_eax = 1;
+        g_esp += 4 + 4;                           /* ret 4 */
+        return;
     }
     if (ret == 0x00104D8Bu && s_pq_text && menu
         && GUEST32(menu + 0x18u + GUEST8(menu + 6) * 0x18u) == s_pq_text) {
@@ -6755,7 +6629,6 @@ void sub_000FF880(RECOMP_PARAMS)
         fprintf(stderr, "  pause: QUIT GAME - question\n");
         return;
     }
-
     sub_000FF880_gen(RECOMP_ARGS);
     if (ret == 0x00105014u && s_pq_open && g_eax) {
         extern void host_quit(void);               /* platform/host.h */
